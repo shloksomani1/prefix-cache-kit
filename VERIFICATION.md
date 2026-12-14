@@ -1,22 +1,28 @@
-# Live verification
+# Verification
 
-Tested on December 14, 2026, using the locally signed-in ChatGPT account on Windows, Codex CLI 0.177.1, Node.js 24.24.0, and GPT-6.2 Sol at Standard speed. The tool read usage counters from Codex app-server.
+## Live subscription benchmark
 
-## Identical prompt replay
+On December 14, 2026, the tool ran against a signed-in ChatGPT subscription on Windows 11 with Codex CLI 0.177.1 and GPT-6.2 Sol at Standard speed. It kept the full reference prefix in each applicable request and took counts from Codex app-server.
 
-| Request | Output | Total input | Cached input | Uncached input | Output tokens | Estimated credits |
+```sh
+node prompt-cache.mjs benchmark --check-changing-task --compare-fresh --replay-attempts 2
+```
+
+The benchmark used its default three-second pace between calls in the same thread and passed on the first replay attempt. The fresh-thread control used the same prompt again in a separate tool-created thread.
+
+| Request | Exact visible output | Total input | Cached input | Ordinary input | Output | Estimated credits |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| First | `BLUE-CACHE-41` | 21,321 | 0 | 21,321 | 9 | 1.06830 |
-| Replay | `BLUE-CACHE-41` | 21,321 | 21,120 | 201 | 9 | 0.06510 |
+| First | `BLUE-CACHE-41` | 21,322 | 0 | 21,322 | 9 | 1.06835 |
+| Identical replay | `BLUE-CACHE-41` | 21,322 | 21,120 | 202 | 9 | 0.06515 |
+| Different task | `RED-FRUIT-17` | 21,322 | 21,120 | 202 | 10 | 0.06540 |
+| Fresh-thread control | `BLUE-CACHE-41` | 21,322 | 0 | 21,322 | 9 | 1.06835 |
 
-Estimated cost for the replay was **93.9% lower** per the published GPT-6.2 Sol Standard-speed credit rates. The estimate covers input and output. The two-call verification itself used an estimated 1.13340 credits at those rates. The plan's actual balance or allowance deduction was outside this measurement. [Codex pricing](https://learn.chatgpt.com/docs/pricing)
+The identical replay cost **93.9% less** at published credit rates. The three workload calls totaled **1.19890 estimated credits** against **3.20530** with every input token priced at the ordinary rate, a **62.6%** reduction. Including the extra fresh-thread control, the four-call experiment totaled **2.26725** estimated credits. The included plan allowance or account balance deduction was outside the measurement. [Raw paced run](results/codex-paced.jsonl) · [Standard Codex credit prices](https://learn.chatgpt.com/docs/pricing)
 
-## Shared reference with different tasks
+An earlier run started each replay immediately. Its first request, identical replay, and fresh control all reported zero cached tokens. The changed-task request then reported 21,120 cached input tokens and the correct answer. This observed miss is why the benchmark shows every attempt and checks real cache usage. The examples establish cache hits on this account and model. Cache availability can vary between otherwise identical runs. [Raw immediate run](results/codex-immediate.jsonl)
 
-| Task | Output | Total input | Cached input | Uncached input | Output tokens |
-| --- | --- | ---: | ---: | ---: | ---: |
-| Look up PLUM-27 | `BLUE-CACHE-41` | 21,324 | 17,024 | 4,300 | 9 |
-| Look up MANGO-28 | `RED-FRUIT-17` | 21,324 | 21,120 | 204 | 10 |
-| Look up PLUM-27 again | `BLUE-CACHE-41` | 21,324 | 21,120 | 204 | 9 |
+## Local release checks
 
-All four local tests passed. They cover prompt preservation, rate calculation, the benchmark's pass criteria, and construction of the test prompt.
+The repository tests cover CLI input and streaming, Codex app-server protocol and cancellation, OpenAI and Claude cache annotations, provider token accounting, cost forecasts, and response handling over loopback HTTP. Node.js 22 and 24 tests ran on Windows. The installable tarball and TypeScript declarations were checked from a clean consumer directory.
+
+The subscription path was exercised live. OpenAI Responses, Anthropic Messages, and Gemini GenerateContent were exercised with HTTP fixtures and request checks. Their paid endpoints require separate credentials, so these results do not establish live cache hit rates or actual invoices for those providers. Use the relevant provider option on `benchmark` to check an authorized API account.

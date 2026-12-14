@@ -1,22 +1,24 @@
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { delimiter, isAbsolute, join } from 'node:path';
 import { createInterface } from 'node:readline';
 
 function launch() {
   const args = ['app-server', '--stdio'];
-  if (process.env.CODEX_BIN) return spawn(process.env.CODEX_BIN, args);
+  if (process.env.CODEX_BIN) {
+    if (!isAbsolute(process.env.CODEX_BIN)) throw new Error('CODEX_BIN must be a full executable path.');
+    return spawn(process.env.CODEX_BIN, args);
+  }
   if (process.platform === 'win32') {
-    try {
-      const paths = execFileSync('where.exe', ['codex'], { encoding: 'utf8' }).trim().split(/\r?\n/);
-      for (const path of paths) {
-        if (/\.exe$/i.test(path)) return spawn(path, args);
-        const npmBin = join(dirname(path), 'node_modules', '@openai', 'codex', 'bin', 'codex.js');
-        if (existsSync(npmBin)) return spawn(process.execPath, [npmBin, ...args]);
-      }
-    } catch {
-      // The normal PATH lookup below gives a useful error if Codex is missing.
+    for (const raw of (process.env.PATH ?? '').split(delimiter)) {
+      const directory = raw.trim().replace(/^"|"$/g, '');
+      if (!isAbsolute(directory)) continue;
+      const nativeBin = join(directory, 'codex.exe');
+      if (existsSync(nativeBin)) return spawn(nativeBin, args);
+      const npmBin = join(directory, 'node_modules', '@openai', 'codex', 'bin', 'codex.js');
+      if (existsSync(npmBin)) return spawn(process.execPath, [npmBin, ...args]);
     }
+    throw new Error('Codex CLI was not found on PATH. Install Codex or set CODEX_BIN.');
   }
   return spawn('codex', args);
 }
@@ -107,23 +109,37 @@ export class Codex {
     this.#send({ method: 'initialized' });
   }
 
-  async turn(threadId, text) {
+  async turn(threadId, text, { signal } = {}) {
+    signal?.throwIfAborted();
     let timer;
     const completed = new Promise((resolve, reject) => {
       this.#active = { threadId, resolve, reject };
       timer = setTimeout(() => reject(new Error('The Codex turn timed out after 5 minutes.')), 300000);
     });
+    const interrupt = () => {
+      const active = this.#active;
+      if (active?.threadId !== threadId || !active.turnId || active.interruptSent) return;
+      active.interruptSent = true;
+      this.call('turn/interrupt', { threadId, turnId: active.turnId }, 10000)
+        .catch(error => active.reject(error));
+    };
+    signal?.addEventListener('abort', interrupt, { once: true });
     const started = this.call('turn/start', {
       threadId,
       serviceTierForTurn: 'default',
       input: [{ type: 'text', text, text_elements: [] }],
     }).then(({ turn }) => {
       if (this.#active?.threadId === threadId) this.#active.turnId = turn.id;
+      if (signal?.aborted) interrupt();
     });
     try {
       const [, result] = await Promise.all([started, completed]);
       return result;
+    } catch (error) {
+      signal?.throwIfAborted();
+      throw error;
     } finally {
+      signal?.removeEventListener('abort', interrupt);
       clearTimeout(timer);
       this.#active = undefined;
     }

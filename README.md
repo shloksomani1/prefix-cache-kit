@@ -1,46 +1,53 @@
-# Prompt Cache for Codex
+# Prefix Cache Kit
 
-Run a batch of text tasks against the same full reference material using your ChatGPT subscription. The tool keeps the reference text at the start of every prompt and reuses the same Codex thread for server-side prompt caching. Each task starts from the same empty conversation, so previous answers stay out of the next task's context.
+Reuse long AI prompts with **cached input pricing** while keeping the full context. Run repeated tasks on a ChatGPT subscription through Codex, or use the OpenAI, Claude, and Gemini APIs with your own credentials.
 
-## Verify it on your account
+## Measured on Codex
 
-Install [Codex CLI](https://developers.openai.com/codex/cli) and Node.js 20 or later. Run `codex login` if you have yet to sign in with ChatGPT. From this folder, run the following command.
+On a ChatGPT plan using GPT-6.2 Sol, the same prompt returned `BLUE-CACHE-41` on the first call, the replay, and in a fresh-thread control. Each used **21,322 input tokens and 9 output tokens**. The replay reused **21,120 cached input tokens** while the control reused zero, for **93.9% lower estimated credit cost** on the replay. A different question reused the same 21,120 tokens and returned the correct new answer. The three workload calls together saved an estimated **62.6%**, including the cold first call. [Verification](VERIFICATION.md) · [Codex pricing](https://learn.chatgpt.com/docs/pricing)
+
+## Try the live benchmark
+
+1. Install [Node.js 22 or newer](https://nodejs.org/en/download) and the [Codex CLI](https://developers.openai.com/codex/cli).
+2. Sign in to Codex with `codex login`.
+3. Save or clone this repository, open a terminal in it, and run the benchmark.
 
 ```sh
-node prompt-cache.mjs benchmark
+node prompt-cache.mjs benchmark --check-changing-task
 ```
 
-This uses two live Codex turns on your plan. It sends the exact same prompt twice and checks that both responses match the expected answer byte for byte, both input and output token counts match, and the second request reports more cached input. Exit code 2 means the comparison failed. Exit code 1 means the run encountered an error. The default model is `gpt-6.2-sol`. Use `--model` with an available Codex model if needed.
+The benchmark makes three live calls with that flag and two without it. It passes when the replay returns the exact expected text with the same input token count and more cache reads. Reasoning and other output tokens are counted and reported. If your account uses a different model, pass `--model` followed by its model ID.
 
 ## Run your own tasks
 
-Put your stable instructions and full reference text in a UTF-8 file called `context.txt`. In `tasks.json`, put one string per task in a JSON array like this.
-
-```json
-[
-  "List the return exceptions in the reference.",
-  "Write a two-sentence reply for a damaged delivery using the reference."
-]
-```
+Put the material that stays the same in `context.txt`. Put the changing questions or instructions in a JSON array of strings in `tasks.json`. The CLI reads both as UTF-8.
 
 ```sh
 node prompt-cache.mjs run --prefix context.txt --tasks tasks.json
 ```
 
-The tool sends the complete prefix and each task, joined by two newlines. Keep reusable material before the changing task, and use one batch for as many related tasks as practical. Each batch creates one local Codex thread and archives it when done. Codex can retain local thread records. The tool uses read-only settings and requests an empty execution environment for text work.
+Add `--dry-run` to check the input files and model settings locally. To process tasks as they arrive, pipe one JSON string per line to `stream --prefix context.txt`. The same session remains open until standard input closes.
 
-## Read the results
+| Provider | Sign-in or environment variable | How the stable prefix is cached |
+| --- | --- | --- |
+| `codex` | ChatGPT sign-in through Codex CLI | Reuses a dedicated thread's cache identity across independent turns |
+| `openai` | `OPENAI_API_KEY` | OpenAI Responses explicit breakpoint on GPT-5.6 and newer, automatic caching on older models |
+| `anthropic` | `ANTHROPIC_API_KEY` | Claude Messages explicit breakpoint before the changing task |
+| `gemini` | `GEMINI_API_KEY` | Automatic caching through Gemini GenerateContent |
 
-Each JSON line includes the model's final text and the provider-reported input, cached input, uncached input and output counts. For supported models, it estimates cost using published Standard-speed Codex credit rates. `allUncachedEstimatedCredits` prices the exact same tokens with all input at the regular rate. These estimates describe credit-based pricing and may differ from how your plan tracks included allowance. See [Codex pricing](https://learn.chatgpt.com/docs/pricing) and [plan usage](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan).
+Pass `--provider openai`, `--provider anthropic`, or `--provider gemini` to switch to an API. The tool sends a fresh generation request for every task. The provider can reuse the input computation, and answer wording can vary when you repeat a prompt. [OpenAI caching](https://developers.openai.com/api/docs/guides/prompt-caching) · [Claude caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) · [Gemini caching](https://ai.google.dev/gemini-api/docs/caching)
 
-OpenAI decides which eligible matching input to reuse. New text, short prefixes, and expired cache entries can still be billed at the regular input rate. The model generates fresh output every time, and general answers can vary across identical requests. See [OpenAI prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching).
-
-This runs through the locally installed Codex CLI and uses its existing ChatGPT sign-in. Regular chats at chatgpt.com are outside its scope. The tested CLI version is 0.177.1. Update Codex if the tool reports that `thread/revert` is unavailable. If your Codex executable is outside PATH, set `CODEX_BIN` to its full path.
-
-See [the live verification results](VERIFICATION.md) for the measured token counts.
-
-## Local tests
+## Estimate before sending requests
 
 ```sh
-node --test cache.test.mjs
+node prompt-cache.mjs plan --provider openai --prefix-tokens 12000 --task-tokens 300 --output-tokens 100 --requests 10
 ```
+
+This offline plan models one cache miss and nine full prefix hits. Live output reports the provider's input, cache-read, cache-write, and output counters. The batch summary includes cold writes and compares with pricing the same observed input at the ordinary rate.
+
+- [CLI options and Node API](GUIDE.md)
+- [Live and offline verification](VERIFICATION.md)
+- [Release plan](PLAN.md)
+- [Contribution guide](CONTRIBUTING.md)
+
+MIT licensed. Node.js is the only dependency for the API clients and offline commands. Codex workflows also require a recent Codex CLI.

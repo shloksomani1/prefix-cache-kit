@@ -1,0 +1,7 @@
+Example Parcel Support policy
+
+Customers can cancel an order while it is marked pending.
+Once a parcel has shipped, a cancellation cannot stop delivery.
+Unopened items can be returned within 30 days of delivery.
+Damaged parcels should be reported within seven days of delivery.
+Use the rules above to answer the task in one sentence.

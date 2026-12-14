@@ -1,0 +1,37 @@
+{
+  "name": "prefix-cache-kit",
+  "version": "1.0.0",
+  "description": "Reuse full prompt prefixes and measure cached-token costs across Codex, OpenAI, Claude, and Gemini.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "prompt-cache": "./prompt-cache.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./index.d.mts",
+      "import": "./index.mjs"
+    }
+  },
+  "scripts": {
+    "test": "node --test",
+    "coverage": "node --experimental-test-coverage --test"
+  },
+  "files": [
+    "*.mjs",
+    "index.d.mts",
+    "examples",
+    "results",
+    "README.md",
+    "GUIDE.md",
+    "PLAN.md",
+    "CONTRIBUTING.md",
+    "VERIFICATION.md",
+    "LICENSE"
+  ],
+  "keywords": ["ai", "codex", "openai", "anthropic", "gemini", "prompt-caching", "token-usage"]
+}
