@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -10,11 +10,13 @@ const cli = fileURLToPath(new URL('../prompt-cache.mjs', import.meta.url));
 const fixture = fileURLToPath(new URL('../test-support/fake-codex.cjs', import.meta.url));
 const sdk = new URL('../index.mjs', import.meta.url).href;
 
-async function runCLI(t, args, { outcome, mock = true, noCodex = false, stdin, entry = [cli] } = {}) {
+async function runCLI(t, args, {
+  outcome, mock = true, noCodex = false, stdin, entry = [cli], malformedPrefix, localNpm = false,
+} = {}) {
   const cwd = await mkdtemp(join(tmpdir(), 'prompt-cache-test-'));
   t.after(() => rm(cwd, { recursive: true, force: true }));
   const prefix = '  Shared task reference 東京\r\n';
-  await writeFile(join(cwd, 'prefix.txt'), prefix, 'utf8');
+  await writeFile(join(cwd, 'prefix.txt'), malformedPrefix ?? prefix, 'utf8');
   await writeFile(join(cwd, 'tasks.json'), '\uFEFF["Question one", "Question two"]', 'utf8');
   const tracePath = join(cwd, 'trace.jsonl');
   if (mock) await copyFile(fixture, join(cwd, 'app-server'));
@@ -24,6 +26,18 @@ async function runCLI(t, args, { outcome, mock = true, noCodex = false, stdin, e
     TEST_CODEX_TRACE: tracePath,
     ...(outcome && { TEST_CODEX_OUTCOME: outcome }),
   };
+  if (localNpm) {
+    const bin = join(cwd, 'node_modules', '.bin');
+    const launcherDir = join(cwd, 'node_modules', '@openai', 'codex', 'bin');
+    await mkdir(bin, { recursive: true });
+    await mkdir(launcherDir, { recursive: true });
+    await copyFile(fixture, join(launcherDir, 'codex.js'));
+    delete env.CODEX_BIN;
+    for (const key of Object.keys(env)) {
+      if (key.toUpperCase() === 'PATH') delete env[key];
+    }
+    env.PATH = bin + delimiter + process.env.PATH;
+  }
   const result = await new Promise(resolve => {
     const child = execFile(process.execPath, [...entry, ...args], { cwd, env, timeout: 15000 }, (error, stdout, stderr) => {
       resolve({ code: error ? error.code ?? error.signal ?? 1 : 0, stdout, stderr });
@@ -53,6 +67,13 @@ test('CLI dry-run reads UTF-8 files, never starts Codex, and omits prompt text',
   assert.equal(dryRun.remoteRequestsMade, 0);
   assert.equal(result.stdout.includes('Shared task reference'), false);
   assert.deepEqual(result.trace, []);
+});
+
+test('CLI rejects invalid prefix bytes before starting a provider', async t => {
+  const result = await runCLI(t, run, { malformedPrefix: Buffer.from([0xc3, 0x28]) });
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /valid UTF-8 text/);
+  assert.equal(result.trace.length, 0);
 });
 
 test('CLI reverts only its completed turn before the next task and archives its thread', async t => {
@@ -100,6 +121,13 @@ test('CLI doctor verifies a ChatGPT sign-in without making a model request', asy
   assert.equal(setup.ready, true);
   assert.equal(setup.remoteModelRequestsMade, 0);
 });
+
+test('Windows resolves a project-local npm Codex launcher without executing a shell shim',
+  { skip: process.platform !== 'win32' }, async t => {
+    const result = await runCLI(t, ['doctor'], { mock: false, localNpm: true });
+    assert.equal(result.code, 0, result.stderr);
+    assert.deepEqual(result.trace.map(row => row.method), ['initialize', 'initialized', 'account/read']);
+  });
 
 test('CLI cost planning works without a provider process or credentials', async t => {
   const args = ['plan', '--provider', 'openai', '--prefix-tokens', '12000', '--task-tokens', '300',

@@ -12,4 +12,4 @@ The project helps people pay the cached-input rate for repeated prompt context w
 | Prepare a GitHub release | Create a clean Git history, add a cross-platform CI workflow, and test the release source and package from clean directories |
 | Review real limitations | Document live versus simulated verification, eligibility, cold writes, cache expiry, model variability, and the scope of subscription usage |
 
-The live benchmark uses two identical calls to verify cache reclassification with the same visible answer. An additional changing-task check verifies reuse of the reference across independent tasks. Tests use synthetic data. The release work includes at least one hour of implementation, research, or verification before the completion audit.
+The live benchmark uses two identical calls to verify cache reclassification with the same visible answer. An additional changing-task check verifies reuse of the reference across independent tasks. Tests use synthetic data. The [verification report](VERIFICATION.md) records the observed misses, cache hits, and release checks.

@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { delimiter, isAbsolute, join } from 'node:path';
+import { basename, delimiter, dirname, isAbsolute, join } from 'node:path';
 import { createInterface } from 'node:readline';
 
 function launch() {
@@ -15,7 +15,8 @@ function launch() {
       if (!isAbsolute(directory)) continue;
       const nativeBin = join(directory, 'codex.exe');
       if (existsSync(nativeBin)) return spawn(nativeBin, args);
-      const npmBin = join(directory, 'node_modules', '@openai', 'codex', 'bin', 'codex.js');
+      const npmModules = basename(directory).toLowerCase() === '.bin' ? dirname(directory) : join(directory, 'node_modules');
+      const npmBin = join(npmModules, '@openai', 'codex', 'bin', 'codex.js');
       if (existsSync(npmBin)) return spawn(process.execPath, [npmBin, ...args]);
     }
     throw new Error('Codex CLI was not found on PATH. Install Codex or set CODEX_BIN.');

@@ -114,7 +114,7 @@ async function main(signal) {
   }
   if (mode === 'stream') {
     if (!values.prefix) throw new Error('stream requires --prefix.');
-    const prefix = await readFile(values.prefix, 'utf8');
+    const prefix = await readUtf8(values.prefix);
     requireText(prefix, 'Prefix');
     await renderResults(streamTasks({ ...options, prefix, onWarning: console.error }), settings, options);
     return;
@@ -248,8 +248,17 @@ async function renderResults(iterable, settings, options, { plannedRequests, max
   }
 }
 
+async function readUtf8(path) {
+  const bytes = await readFile(path);
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    throw new Error(`${path} must contain valid UTF-8 text.`);
+  }
+}
+
 async function fileJson(path) {
-  const contents = await readFile(path, 'utf8');
+  const contents = await readUtf8(path);
   try {
     return JSON.parse(contents.replace(/^\uFEFF/, ''));
   } catch {
@@ -259,7 +268,7 @@ async function fileJson(path) {
 
 async function readJob({ prefix: prefixPath, tasks: tasksPath }) {
   if (!prefixPath || !tasksPath) throw new Error('run requires --prefix and --tasks.');
-  const [prefix, tasks] = await Promise.all([readFile(prefixPath, 'utf8'), fileJson(tasksPath)]);
+  const [prefix, tasks] = await Promise.all([readUtf8(prefixPath), fileJson(tasksPath)]);
   validateTasks(prefix, tasks);
   return { prefix, tasks };
 }

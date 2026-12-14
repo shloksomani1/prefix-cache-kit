@@ -55,6 +55,8 @@ Custom rates are per million tokens. Use the provider's full write rate, includi
 }
 ```
 
+For GPT-6.2 Sol, one 30-minute write followed by one full read can save input cost over processing the same prefix twice. The higher 12-hour write price needs at least two full reads to pay off one full write at Standard short-context rates. Compare scenarios by running `plan` once for each TTL with the miss counts you expect for that TTL. The size and number of your changing tasks and generated answers also affect the total savings. [GPT-6.2 Sol rates](https://developers.openai.com/api/docs/models/gpt-6.2-sol)
+
 See [Codex credit rates](https://learn.chatgpt.com/docs/pricing), [OpenAI API pricing](https://developers.openai.com/api/docs/pricing), [Claude API pricing](https://platform.claude.com/docs/en/about-claude/pricing), and [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing).
 
 ## Node API
