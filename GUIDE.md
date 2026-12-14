@@ -41,7 +41,7 @@ Each request writes one JSON line to stdout. The final summary appears when a no
 - `outputTokens` includes provider-reported billable output, including reasoning tokens when reported as part of the output cost.
 - `estimatedCost.measured` applies the published or supplied rate to each category. `noCache` applies the ordinary rate to all input and keeps the same output tokens. A negative `savings` means the estimated writes outweighed the hits.
 - An unknown rate leaves the token counts available and omits the estimate. Supply a rate file for your model, billing tier, contract, or regional price. The built-in rates cover selected Standard text models. Free tiers, taxes, service settings, and subscription allowance formulas can differ from these estimates.
-- Forecasts assume each projected hit covers the entire reusable prefix. A known minimum prefix length appears under `eligibility`; plans below that floor project zero hits. Use `--misses N` to model more cold calls and use `--task-tokens N` and `--output-tokens N` to include the rest of each request.
+- Forecasts assume each projected hit covers the reusable prefix. They model writes to that prefix. Automatic caching can also write the changing task, so use live usage to measure those charges. A known minimum prefix length appears under `eligibility`. Plans below that floor project zero hits. Use `--misses N` to model more cold calls and `--task-tokens N` and `--output-tokens N` to include the rest of each request.
 
 Custom rates are per million tokens. Use the provider's full write rate, including any premium, in `cacheWrite`.
 

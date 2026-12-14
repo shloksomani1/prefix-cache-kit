@@ -42,6 +42,6 @@ A separate live CLI run piped two different questions through `stream`. Both ret
 
 ## Local release checks
 
-The repository tests cover CLI input and streaming, Codex app-server protocol and cancellation, OpenAI and Claude cache annotations, provider token accounting, cost forecasts, and response handling over loopback HTTP. Node.js 22 and 24 tests ran on Windows. The installable tarball and TypeScript declarations were checked from a clean consumer directory. The GitHub Actions workflow passed an actionlint check.
+All 39 tests passed on Node.js 22 and 24 on Windows. They cover CLI input and streaming, Codex app-server protocol and cancellation, OpenAI and Claude cache annotations, provider token accounting, cost forecasts, and response handling over loopback HTTP. The installable tarball and TypeScript declarations were checked from a clean consumer directory. The source ZIP and Git bundle were independently extracted and cloned. The GitHub Actions workflow passed an actionlint check.
 
 The subscription path was exercised live. OpenAI Responses, Anthropic Messages, and Gemini GenerateContent were exercised with HTTP fixtures and request checks. Their paid endpoints require separate credentials, so these results do not establish live cache hit rates or actual invoices for those providers. Use the relevant provider option on `benchmark` to check an authorized API account.
